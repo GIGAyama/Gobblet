@@ -15,7 +15,7 @@ const CACHE_PREFIX = 'gobblet-';
 //    手書きだったころは上げるのが人の仕事で、2026-08-21 に12リポジトリで同時に
 //    上げ忘れる事故が起きた。上げ忘れると古いシェルのキャッシュが掃除されず、
 //    直した画面が端末に届かない。
-const APP_VERSION = 'v4cef6da8'; /* __APP_VERSION__ */
+const APP_VERSION = 'v7610dfa4'; /* __APP_VERSION__ */
 const CACHE_STATIC = CACHE_PREFIX + 'static-' + APP_VERSION;
 const CACHE_RUNTIME = CACHE_PREFIX + 'runtime-v1';
 
@@ -23,6 +23,8 @@ const PRECACHE_URLS = [
   './',
   './index.html',
   './offline.html',
+  './privacy.html',
+  './terms.html',
   './manifest.webmanifest',
   './css/style.css',
   './css/offline.css',
@@ -40,6 +42,18 @@ const PRECACHE_URLS = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
 ];
+
+// 開いたページの控えを、何の名前で入れるか。PRECACHE_URLS に無いページは null（控えない）。
+// ⚠️ どのページも './index.html' の名前で入れないこと。以前はそうしていて、
+//    プライバシーポリシーや利用規約を1回見るだけで、ゲーム本体の控えが
+//    そのページに入れかわり、次に圏外で開くとゲームが出なかった。
+//    tests/offline-start.test.mjs が見張っている。
+const HOME_PATH = new URL('./', self.location.href).pathname;
+function pageKeyOf(url) {
+  if (!url.pathname.startsWith(HOME_PATH)) return null;
+  const key = './' + (url.pathname.slice(HOME_PATH.length) || 'index.html');
+  return PRECACHE_URLS.includes(key) ? key : null;
+}
 
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE_STATIC);
@@ -67,19 +81,21 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // 画面遷移は network-first。更新をすぐ届け、圏外ならキャッシュ→offline.html の順に出す
+  // 画面遷移は network-first。更新をすぐ届け、
+  // 圏外ならそのページの控え → ゲーム本体 → offline.html の順に出す
   if (request.mode === 'navigate') {
+    const pageKey = pageKeyOf(url);
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        if (response.ok) {
+        if (pageKey && response.ok) {
           const copy = response.clone();
-          caches.open(CACHE_STATIC).then(cache => cache.put('./index.html', copy));
+          caches.open(CACHE_STATIC).then(cache => cache.put(pageKey, copy));
         }
         return response;
       } catch {
-        return (await caches.match('./index.html'))
-            || (await caches.match(request))
+        return (pageKey && (await caches.match(pageKey)))
+            || (await caches.match('./index.html'))
             || (await caches.match('./offline.html'));
       }
     })());

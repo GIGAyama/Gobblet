@@ -60,7 +60,7 @@ manifest.webmanifest        PWA の設定
 icons/                      192 / 512 / maskable 192 / maskable 512 / apple-touch-icon
 server.js                   開発用サーバー（配信物には含まれない）
 scripts/check-project.mjs   品質ゲート（npm run check）
-tests/                      勝敗判定とふりがなのテスト
+tests/                      勝敗判定・ふりがな・圏外で起動するかのテスト
 ```
 
 ## 使い方
@@ -83,7 +83,7 @@ npm start   # http://localhost:3000/Gobblet/
 
 ```bash
 npm run check   # GIGA Standard v4 の機械チェック（表示・PWA・セキュリティ・性能）
-npm test        # 勝敗判定（js/rules.js）とふりがな（js/furigana.js）のテスト
+npm test        # 勝敗判定（js/rules.js）・ふりがな（js/furigana.js）・圏外で起動するか（sw.js）のテスト
 ```
 
 ### Web上に公開する
